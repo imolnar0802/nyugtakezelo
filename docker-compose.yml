@@ -1,0 +1,19 @@
+services:
+  backend:
+    build: ./receipt-creation-backend
+    # Agent kulcs, PDF letöltés, teszt adatok: lásd backend.env
+    env_file: backend.env
+    volumes:
+      - receipt-data:/app/data
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./receipt-creation-frontend
+    depends_on:
+      - backend
+    ports:
+      - "4200:80"
+
+volumes:
+  receipt-data:

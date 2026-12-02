@@ -1,0 +1,42 @@
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+.fields dt {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.fields dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  word-break: break-all;
+}
+.totals {
+  display: flex;
+  justify-content: flex-end;
+  gap: 40px;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+}
+.totals div {
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.totals strong {
+  display: block;
+  font-size: 18px;
+  color: var(--text);
+}
+.totals .gross strong {
+  font-size: 22px;
+  color: var(--brand-dark);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}

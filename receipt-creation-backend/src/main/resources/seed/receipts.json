@@ -1,0 +1,33 @@
+[
+  {
+    "receiptNumber": "TESZT-2026-1",
+    "issueDate": "2026-11-28",
+    "paymentMethod": "készpénz",
+    "comment": null,
+    "items": [
+      { "name": "Kávé", "quantity": 2, "unit": "db", "netUnitPrice": 450, "vatRate": "27" },
+      { "name": "Croissant", "quantity": 1, "unit": "db", "netUnitPrice": 590, "vatRate": "18" }
+    ]
+  },
+  {
+    "receiptNumber": "TESZT-2026-2",
+    "issueDate": "2026-11-30",
+    "paymentMethod": "bankkártya",
+    "comment": "Törzsvásárló",
+    "items": [
+      { "name": "Könyv", "quantity": 1, "unit": "db", "netUnitPrice": 3990, "vatRate": "5" },
+      { "name": "Ajándékcsomagolás", "quantity": 1, "unit": "db", "netUnitPrice": 300, "vatRate": "27" }
+    ]
+  },
+  {
+    "receiptNumber": "TESZT-2026-3",
+    "issueDate": "2026-12-01",
+    "paymentMethod": "készpénz",
+    "comment": null,
+    "items": [
+      { "name": "Alma", "quantity": 1.5, "unit": "kg", "netUnitPrice": 690, "vatRate": "5" },
+      { "name": "Ásványvíz", "quantity": 6, "unit": "db", "netUnitPrice": 180, "vatRate": "27" },
+      { "name": "Szatyor", "quantity": 1, "unit": "db", "netUnitPrice": 50, "vatRate": "AAM" }
+    ]
+  }
+]

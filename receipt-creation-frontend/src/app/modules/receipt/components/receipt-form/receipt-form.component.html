@@ -1,0 +1,142 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Új nyugta</h1>
+      <p class="subtitle">A nyugta a Számlázz.hu-n jön létre, majd a válasz a saját adatbázisba mentődik.</p>
+    </div>
+    <a mat-stroked-button routerLink="/" [queryParams]="listQueryParams()"><mat-icon>arrow_back</mat-icon> Vissza a listához</a>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <section class="card">
+      <h2>Fejléc</h2>
+      <div class="card-body grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Előtag</mat-label>
+          <input matInput formControlName="prefix" maxlength="5" (input)="uppercasePrefix()" autocomplete="off" />
+          <mat-hint>Max. 5 nagybetű vagy szám</mat-hint>
+          @if (form.controls.prefix.hasError('required')) {
+            <mat-error>Kötelező mező</mat-error>
+          } @else if (form.controls.prefix.hasError('pattern')) {
+            <mat-error>Max. 5 nagybetű vagy szám</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Fizetési mód</mat-label>
+          <mat-select formControlName="paymentMethod">
+            @for (method of paymentMethods; track method) {
+              <mat-option [value]="method">{{ method }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Pénznem</mat-label>
+          <mat-select formControlName="currency">
+            @for (currency of currencies; track currency) {
+              <mat-option [value]="currency">{{ currency }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (foreign()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Devizabank</mat-label>
+            <input matInput formControlName="exchangeBank" />
+            <mat-error>Devizánál kötelező</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Árfolyam</mat-label>
+            <input matInput type="number" formControlName="exchangeRate" min="0" step="0.0001" />
+            <mat-error>Kötelező, pozitív szám</mat-error>
+          </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Megjegyzés (opcionális)</mat-label>
+          <textarea matInput formControlName="comment" rows="2" maxlength="1000"></textarea>
+        </mat-form-field>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Tételek</h2>
+      <div class="card-body items" formArrayName="items">
+        @for (item of items.controls; track item; let i = $index) {
+          <div class="item-row" [formGroupName]="i">
+            <mat-form-field appearance="outline" class="name">
+              <mat-label>Megnevezés</mat-label>
+              <input matInput formControlName="name" />
+              <mat-error>Kötelező mező</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Mennyiség</mat-label>
+              <input matInput type="number" formControlName="quantity" min="0" step="any" />
+              <mat-error>Pozitív szám</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Egység</mat-label>
+              <mat-select formControlName="unit">
+                @for (unit of units; track unit) {
+                  <mat-option [value]="unit">{{ unit }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Egységár (nettó)</mat-label>
+              <input matInput type="number" formControlName="netUnitPrice" min="0" step="any" />
+              <mat-error>Kötelező, nem negatív</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>ÁFA</mat-label>
+              <mat-select formControlName="vatRate">
+                @for (rate of vatRates; track rate.value) {
+                  <mat-option [value]="rate.value">{{ rate.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <div class="item-gross">
+              <span>Bruttó</span>
+              <strong>{{ itemAmounts()[i]?.gross | amount: form.controls.currency.value }}</strong>
+            </div>
+
+            <button
+              mat-icon-button
+              type="button"
+              (click)="removeItem(i)"
+              [disabled]="items.length === 1"
+              matTooltip="Tétel törlése"
+              aria-label="Tétel törlése"
+            >
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+        }
+
+        <button mat-stroked-button type="button" (click)="addItem()">
+          <mat-icon>add</mat-icon> Új tétel
+        </button>
+      </div>
+
+      <div class="summary">
+        <div>Nettó<strong>{{ totals().net | amount: form.controls.currency.value }}</strong></div>
+        <div>ÁFA<strong>{{ totals().vat | amount: form.controls.currency.value }}</strong></div>
+        <div class="gross">Bruttó<strong>{{ totals().gross | amount: form.controls.currency.value }}</strong></div>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <a mat-button routerLink="/" [queryParams]="listQueryParams()">Mégse</a>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        <mat-icon>{{ saving() ? 'hourglass_top' : 'check' }}</mat-icon>
+        {{ saving() ? 'Mentés…' : 'Nyugta kiállítása' }}
+      </button>
+    </div>
+  </form>
+</div>

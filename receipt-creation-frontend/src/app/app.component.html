@@ -1,0 +1,18 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" routerLink="/">
+      <mat-icon>receipt_long</mat-icon>
+      <span class="brand-text">Nyugta<span>kezelő</span></span>
+    </a>
+    <nav>
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }">
+        Nyugták
+      </a>
+      <a routerLink="/receipts/new" routerLinkActive="active">Új nyugta</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <router-outlet />
+</main>

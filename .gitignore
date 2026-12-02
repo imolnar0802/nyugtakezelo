@@ -1,0 +1,26 @@
+# Lokális környezet
+.env
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+
+# Backend (Gradle, H2 adatbázis fájlok)
+receipt-creation-backend/.gradle/
+receipt-creation-backend/build/
+receipt-creation-backend/bin/
+receipt-creation-backend/out/
+receipt-creation-backend/data/
+
+# Frontend (Angular)
+receipt-creation-frontend/node_modules/
+receipt-creation-frontend/dist/
+receipt-creation-frontend/.angular/
+receipt-creation-frontend/coverage/
+
+# OS
+.DS_Store
+Thumbs.db
