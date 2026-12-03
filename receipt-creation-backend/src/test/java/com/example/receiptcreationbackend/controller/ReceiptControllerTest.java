@@ -144,9 +144,10 @@ class ReceiptControllerTest {
     when(szamlazzExternalApiService.createReceipt(any())).thenThrow(new SzamlazzApiException(338, "A hívásazonosító már létezik"));
     when(szamlazzExternalApiService.getReceiptByCallId("call-1")).thenReturn(SzamlazzXmlParser.parse(SzamlazzTestData.successBytes()));
 
-    mvc.perform(post("/api/receipts").contentType(MediaType.APPLICATION_JSON).content(VALID_REQUEST))
-        .andExpect(status().isCreated())
+    mvc.perform(post("/api/receipts").contentType(MediaType.APPLICATION_JSON).content(VALID_REQUEST.replace("\"NYGTA\"", "\"MAS\"")))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.receiptNumber").value("NYGTA-2026-7"))
+        .andExpect(jsonPath("$.prefix").value("NYGTA"))
         .andExpect(jsonPath("$.callId").value("call-1"));
 
     mvc.perform(get("/api/receipts")).andExpect(jsonPath("$.totalElements").value(4));

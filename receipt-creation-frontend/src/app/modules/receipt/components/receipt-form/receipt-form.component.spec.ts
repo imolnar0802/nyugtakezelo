@@ -145,7 +145,7 @@ describe('ReceiptFormComponent', () => {
       items: [{ name: 'Kávé', quantity: 2, unit: 'db', netUnitPrice: 500, vatRate: '27' }],
     });
 
-    req.flush({ id: 42, receiptNumber: 'NYGT-2026-42' });
+    req.flush({ id: 42, receiptNumber: 'NYGT-2026-42' }, { status: 201, statusText: 'Created' });
 
     expect(navigate).toHaveBeenCalledWith(['/receipts', 42]);
     expect(snackBar.open).toHaveBeenCalledWith(
@@ -177,7 +177,41 @@ describe('ReceiptFormComponent', () => {
     component['submit']();
     const second = httpTesting.expectOne('/api/receipts');
     expect((second.request.body as CreateReceiptRequest).callId).toBe(callId);
-    second.flush({ id: 1, receiptNumber: 'X' });
+    second.flush({ id: 1, receiptNumber: 'X' }, { status: 201, statusText: 'Created' });
+  });
+
+  it('400/422 után új hívásazonosítóval küldi a javított kérést', () => {
+    fillValid();
+    component['submit']();
+    const first = httpTesting.expectOne('/api/receipts');
+    const callId = (first.request.body as CreateReceiptRequest).callId;
+    first.flush({ detail: 'Érvénytelen előtag', szamlazzErrorCode: 337 }, { status: 422, statusText: 'Unprocessable Content' });
+
+    component['submit']();
+    const second = httpTesting.expectOne('/api/receipts');
+    expect((second.request.body as CreateReceiptRequest).callId).not.toBe(callId);
+    second.flush({ id: 1, receiptNumber: 'X' }, { status: 201, statusText: 'Created' });
+  });
+
+  it('200-as válasznál (a nyugta már létezik) az űrlapon marad és hibaüzenetet mutat', () => {
+    fillValid();
+    component['submit']();
+    const first = httpTesting.expectOne('/api/receipts');
+    const callId = (first.request.body as CreateReceiptRequest).callId;
+    first.flush({ id: 5, receiptNumber: 'NYGT-2026-5' }, { status: 200, statusText: 'OK' });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component['saving']()).toBe(false);
+    expect(snackBar.open).toHaveBeenCalledWith(
+      'Ez a nyugta már létezik: NYGT-2026-5',
+      'Bezár',
+      expect.objectContaining({ panelClass: 'snackbar-error' }),
+    );
+
+    component['submit']();
+    const second = httpTesting.expectOne('/api/receipts');
+    expect((second.request.body as CreateReceiptRequest).callId).not.toBe(callId);
+    second.flush({ id: 6, receiptNumber: 'NYGT-2026-6' }, { status: 201, statusText: 'Created' });
   });
 
   it('mentés közben nem küld második kérést', () => {
@@ -185,7 +219,7 @@ describe('ReceiptFormComponent', () => {
     component['submit']();
     component['submit']();
 
-    httpTesting.expectOne('/api/receipts').flush({ id: 1, receiptNumber: 'X' });
+    httpTesting.expectOne('/api/receipts').flush({ id: 1, receiptNumber: 'X' }, { status: 201, statusText: 'Created' });
   });
 
   it('hiba esetén hibaüzenetet mutat és újra engedi a mentést', () => {

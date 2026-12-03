@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { CreateReceiptRequest, Page, ReceiptDetail, ReceiptSummary } from '../models/receipt.model';
+import { CreateReceiptRequest, CreateReceiptResult, Page, ReceiptDetail, ReceiptSummary } from '../models/receipt.model';
 import { ReceiptService } from './receipt.service';
 
 const SUMMARIES: ReceiptSummary[] = [
@@ -67,7 +67,7 @@ describe('ReceiptService', () => {
   });
 
   it('create(): POST /api/receipts a kérés törzsével, és visszaadja a létrejött nyugtát', () => {
-    let result: ReceiptDetail | undefined;
+    let result: CreateReceiptResult | undefined;
     service.create(CREATE_REQUEST).subscribe((r) => (result = r));
 
     const req = httpTesting.expectOne('/api/receipts');
@@ -75,7 +75,16 @@ describe('ReceiptService', () => {
     expect(req.request.body).toEqual(CREATE_REQUEST);
     req.flush(DETAIL, { status: 201, statusText: 'Created' });
 
-    expect(result).toEqual(DETAIL);
+    expect(result).toEqual({ receipt: DETAIL, created: true });
+  });
+
+  it('create(): 200-as válasznál jelzi, hogy a nyugta már létezett', () => {
+    let result: CreateReceiptResult | undefined;
+    service.create(CREATE_REQUEST).subscribe((r) => (result = r));
+
+    httpTesting.expectOne('/api/receipts').flush(DETAIL, { status: 200, statusText: 'OK' });
+
+    expect(result).toEqual({ receipt: DETAIL, created: false });
   });
 
   it('hiba esetén HttpErrorResponse-t ad tovább a ProblemDetail törzzsel', () => {

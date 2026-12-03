@@ -40,7 +40,7 @@ A válasz: `{ content, page, size, totalElements, totalPages }`. Azonos rendezé
 
 | Változó | Alapérték | Leírás |
 |---|---|---|
-| `SZAMLAZZ_AGENT_KEY` | – (a `backend.env`-ben a demo fiók kulcsa) | Számlázz.hu Agent kulcs; az application.yaml tartalmaz alapértéket|
+| `SZAMLAZZ_AGENT_KEY` | – (a `backend.env`-ben a demo fiók kulcsa) | Számlázz.hu Agent kulcs; a kódban nincs alapérték, nélküle a létrehozás 502-vel elutasul |
 | `SZAMLAZZ_PDF_DOWNLOAD` | `false` | PDF kérése; ha `true`, a PDF a részletek oldalon letölthető |
 | `SEED_DATA_ENABLED` | `true` | Üres DB esetén induláskor betölti a teszt nyugtákat (`src/main/resources/seed/receipts.json`) |
 | `SPRING_DATASOURCE_URL` | `jdbc:h2:file:/app/data/receipts` | Adatbázis (lokális futtatáskor `./data/receipts`) |
@@ -51,7 +51,7 @@ A válasz: `{ content, page, size, totalElements, totalPages }`. Azonos rendezé
 1. A frontend `POST /api/receipts` kérést küld (fejléc + tételek egységárral, mennyiséggel, ÁFA-kulccsal, valamint egy `callId` idempotencia kulccsal).
 2. A backend kiszámolja a tételenkénti nettó/ÁFA/bruttó összeget (forintnál egész, devizánál 2 tizedes), és összeállítja az `xmlnyugtacreate` XML-t a dokumentált, kötött mezősorrenddel (`beallitasok`: `szamlaagentkulcs`, `pdfLetoltes`; `fejlec`: `hivasAzonosito`, `elotag`, `fizmod`, `penznem`, …; `tetelek`).
 3. Az XML-t `multipart/form-data` kérésben, fájlként küldi a `https://www.szamlazz.hu/szamla/` címre, az `action-szamla_agent_nyugta_create` mezőben. A HTTPS kapcsolat a projektben tárolt truststore-t használja (`src/main/resources/truststore`).
-4. A válasz (`xmlnyugtavalasz`) `sikeres` mezőjét vizsgálja: hiba esetén a `hibakod`/`hibauzenet` 422-es válaszként megy vissza, kommunikációs hibánál 502. Ha a Számlázz.hu szerint a hívásazonosító már létezik (338-as hiba, pl. egy időtúllépés miatt nálunk el nem mentett korábbi kérés után), a backend a nyugtát `xmlnyugtaget` hívással (`action-szamla_agent_nyugta_get`, `hivasAzonosito` alapján) lekérdezi és azt menti; ha ez nem sikerül, 409-et ad.
+4. A válasz (`xmlnyugtavalasz`) `sikeres` mezőjét vizsgálja: hiba esetén a `hibakod`/`hibauzenet` 422-es válaszként megy vissza, kommunikációs hibánál 502. Ha a Számlázz.hu szerint a hívásazonosító már létezik (338-as hiba, pl. egy időtúllépés miatt nálunk el nem mentett korábbi kérés után), a backend a nyugtát `xmlnyugtaget` hívással (`action-szamla_agent_nyugta_get`, `hivasAzonosito` alapján) lekérdezi és azt menti, 200-as válasszal (a nyugta a korábbi kérés adataival jött létre, nem a mostaniéval); ha ez nem sikerül, 409-et ad.
 5. Siker esetén a válaszban kapott adatokat (nyugtaszám, Számlázz.hu azonosító, kelt, tételek, ÁFA-összesítő, összegek, opcionálisan PDF – ez külön táblában) menti a saját DB-be. Azonos `callId`-vel érkező ismételt kérés a már mentett nyugtát adja vissza, nem hív újra.
 
 A lista és a részletek oldal kizárólag a saját DB-ből olvas.

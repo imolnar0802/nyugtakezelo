@@ -41,7 +41,7 @@ external:
   api:
     szamlazz:
       base-url: ${SZAMLAZZ_URL:https://www.szamlazz.hu/szamla/}
-      agent-key: ${SZAMLAZZ_AGENT_KEY:97039xbwy2gws4iv7yn4xk8cniuird56tyamat6gy3}
+      agent-key: ${SZAMLAZZ_AGENT_KEY:}
       pdf-download: ${SZAMLAZZ_PDF_DOWNLOAD:false}
       ssl-bundle: szamlazz
       connect-timeout: 10s

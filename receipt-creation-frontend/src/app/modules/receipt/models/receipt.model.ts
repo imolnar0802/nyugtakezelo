@@ -67,6 +67,12 @@ export interface ReceiptDetail {
   createdAt: string;
 }
 
+/** Létrehozás eredménye: created=false, ha a nyugta már létezett (a kérés adatai nem kerültek rá). */
+export interface CreateReceiptResult {
+  receipt: ReceiptDetail;
+  created: boolean;
+}
+
 export interface CreateReceiptItemRequest {
   name: string;
   quantity: number;

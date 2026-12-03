@@ -127,10 +127,18 @@ public class ReceiptService {
     validateCurrency(request);
 
     String callId = hasCallId ? request.getCallId() : UUID.randomUUID().toString();
-    SzamlazzReceiptResultDto result = createOrRecover(toSzamlazzRequest(request, callId));
+    SzamlazzReceiptRequestDto szamlazzRequest = toSzamlazzRequest(request, callId);
+    SzamlazzReceiptResultDto result;
+    boolean recovered = false;
+    try {
+      result = szamlazzExternalApiService.createReceipt(szamlazzRequest);
+    } catch (SzamlazzApiException e) {
+      result = recover(szamlazzRequest, e);
+      recovered = true;
+    }
 
     Receipt receipt = modelMapper.map(result, Receipt.class);
-    receipt.setPrefix(request.getPrefix());
+    receipt.setPrefix(prefixOf(result.getReceiptNumber(), request.getPrefix()));
     receipt.setCallId(result.getCallId() != null ? result.getCallId() : callId);
     receipt.setPdfDocument(result.getPdf() != null ? new ReceiptPdf(result.getPdf()) : null);
     receipt.setHasPdf(result.getPdf() != null);
@@ -142,30 +150,36 @@ public class ReceiptService {
       Receipt concurrent = receiptRepository.findByCallId(receipt.getCallId()).orElseThrow(() -> e);
       return new CreateResult(getReceipt(concurrent.getId()), false);
     }
-    return new CreateResult(modelMapper.map(saved, ReceiptDetailResponse.class), true);
+    return new CreateResult(modelMapper.map(saved, ReceiptDetailResponse.class), !recovered);
   }
 
-  private SzamlazzReceiptResultDto createOrRecover(SzamlazzReceiptRequestDto request) {
-    try {
-      return szamlazzExternalApiService.createReceipt(request);
-    } catch (SzamlazzApiException e) {
-      if (!e.isBusinessError() || e.getErrorCode() != SzamlazzConstants.ERROR_DUPLICATE_CALL_ID) {
-        throw e;
-      }
-      log.warn("A hívásazonosító már létezik a Számlázz.hu-n ({}), a nyugtát lekérdezzük", request.getCallId());
-      SzamlazzReceiptResultDto recovered;
-      try {
-        recovered = szamlazzExternalApiService.getReceiptByCallId(request.getCallId());
-      } catch (SzamlazzApiException getError) {
-        log.warn("A nyugta lekérdezése hívásazonosító alapján sikertelen: {}", getError.getMessage());
-        e.addSuppressed(getError);
-        throw e;
-      }
-      if (recovered.getCallId() != null && !recovered.getCallId().equals(request.getCallId())) {
-        throw e;
-      }
-      return recovered;
+  /**
+   * 338-as hibánál (a hívásazonosító már létezik a Számlázz.hu-n) lekérdezi a korábbi kéréssel létrejött nyugtát.
+   * Minden más hibát továbbdob.
+   */
+  private SzamlazzReceiptResultDto recover(SzamlazzReceiptRequestDto request, SzamlazzApiException e) {
+    if (!e.isBusinessError() || e.getErrorCode() != SzamlazzConstants.ERROR_DUPLICATE_CALL_ID) {
+      throw e;
     }
+    log.warn("A hívásazonosító már létezik a Számlázz.hu-n ({}), a nyugtát lekérdezzük", request.getCallId());
+    SzamlazzReceiptResultDto recovered;
+    try {
+      recovered = szamlazzExternalApiService.getReceiptByCallId(request.getCallId());
+    } catch (SzamlazzApiException getError) {
+      log.warn("A nyugta lekérdezése hívásazonosító alapján sikertelen: {}", getError.getMessage());
+      e.addSuppressed(getError);
+      throw e;
+    }
+    if (recovered.getCallId() != null && !recovered.getCallId().equals(request.getCallId())) {
+      throw e;
+    }
+    return recovered;
+  }
+
+  /** A nyugtaszám előtagja (ELOTAG-ÉÉÉÉ-SORSZÁM formátum), ha nem bontható, a kért előtag. */
+  private static String prefixOf(String receiptNumber, String fallback) {
+    int dash = receiptNumber != null ? receiptNumber.indexOf('-') : -1;
+    return dash > 0 ? receiptNumber.substring(0, dash) : fallback;
   }
 
   private void validateCurrency(CreateReceiptRequest request) {
@@ -201,7 +215,8 @@ public class ReceiptService {
    * Nyugta létrehozás eredménye.
    *
    * @param receipt a mentett nyugta
-   * @param created true, ha új nyugta jött létre; false, ha idempotens ismétlés volt
+   * @param created true, ha ez a kérés hozta létre a nyugtát; false, ha már létezett (idempotens ismétlés, vagy egy
+   *     korábbi kérés a Számlázz.hu-n létrehozta és most onnan lett lekérdezve)
    */
   public record CreateResult(ReceiptDetailResponse receipt, boolean created) {
   }
