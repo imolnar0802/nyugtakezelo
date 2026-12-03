@@ -62,6 +62,25 @@ class SzamlazzExternalApiServiceTest {
   }
 
   @Test
+  void queriesReceiptByCallId() {
+    server.expect(requestTo(URL))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(req -> {
+          String body = req.getBody().toString();
+          assertThat(body).contains("name=\"action-szamla_agent_nyugta_get\"");
+          assertThat(body).contains("<xmlnyugtaget");
+          assertThat(body).contains("<szamlaagentkulcs>SECRET-KEY</szamlaagentkulcs>");
+          assertThat(body).contains("<fejlec><hivasAzonosito>call-1</hivasAzonosito></fejlec>");
+        })
+        .andRespond(withSuccess(SzamlazzTestData.successBytes(), MediaType.APPLICATION_XML));
+
+    SzamlazzReceiptResultDto result = service.getReceiptByCallId("call-1");
+
+    assertThat(result.getReceiptNumber()).isEqualTo("NYGTA-2026-7");
+    server.verify();
+  }
+
+  @Test
   void wrapsHttpErrorAsTechnicalError() {
     server.expect(requestTo(URL)).andRespond(withServerError());
 

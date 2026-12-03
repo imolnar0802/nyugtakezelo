@@ -1,6 +1,5 @@
 package com.example.receiptcreationbackend.entity;
 
-import jakarta.persistence.Basic;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -11,8 +10,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -98,10 +97,10 @@ public class Receipt {
   @OrderColumn(name = "line_no")
   private List<VatSummary> vatSummaries = new ArrayList<>();
 
-  /** Nyugta PDF, ha pdfLetoltes=true volt a híváskor. */
-  @Lob
-  @Basic(fetch = FetchType.LAZY)
-  private byte[] pdf;
+  /** Nyugta PDF, ha pdfLetoltes=true volt a híváskor; külön táblában, lustán töltve. */
+  @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+  @JoinColumn(name = "pdf_id")
+  private ReceiptPdf pdfDocument;
 
   private boolean hasPdf;
 

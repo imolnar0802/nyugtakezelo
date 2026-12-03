@@ -15,7 +15,17 @@ public final class SzamlazzConstants {
   public static final String RECEIPT_CREATE_SCHEMA_LOCATION =
       "http://www.szamlazz.hu/xmlnyugtacreate https://www.szamlazz.hu/szamla/docs/xsds/nyugtacreate/xmlnyugtacreate.xsd";
 
-  /** Válasz XML gyökérelem. */
+  /** A multipart fájl mező neve nyugta lekérdezésekor. */
+  public static final String RECEIPT_GET_FILE_FIELD = "action-szamla_agent_nyugta_get";
+
+  /** Lekérdezés XML namespace. */
+  public static final String RECEIPT_GET_NAMESPACE = "http://www.szamlazz.hu/xmlnyugtaget";
+
+  /** Lekérdezés XML schemaLocation. */
+  public static final String RECEIPT_GET_SCHEMA_LOCATION =
+      "http://www.szamlazz.hu/xmlnyugtaget https://www.szamlazz.hu/szamla/docs/xsds/nyugtaget/xmlnyugtaget.xsd";
+
+  /** Válasz XML gyökérelem (létrehozás és lekérdezés esetén is). */
   public static final String RECEIPT_RESPONSE_ROOT = "xmlnyugtavalasz";
 
   /** Számlázz.hu hibakód: a hivasAzonosito már létezik a szerveren. */

@@ -2,7 +2,9 @@ package com.example.receiptcreationbackend.service;
 
 import com.example.receiptcreationbackend.dto.ReceiptItemDto;
 import com.example.receiptcreationbackend.entity.Receipt;
+import com.example.receiptcreationbackend.entity.ReceiptPdf;
 import com.example.receiptcreationbackend.exception.ReceiptNotFoundException;
+import com.example.receiptcreationbackend.exception.SzamlazzApiException;
 import com.example.receiptcreationbackend.exception.ValidationException;
 import com.example.receiptcreationbackend.repository.ReceiptRepository;
 import com.example.receiptcreationbackend.request.CreateReceiptItemRequest;
@@ -13,12 +15,15 @@ import com.example.receiptcreationbackend.response.PageResponse;
 import com.example.receiptcreationbackend.response.ReceiptDetailResponse;
 import com.example.receiptcreationbackend.response.ReceiptSummaryResponse;
 import com.example.receiptcreationbackend.util.ReceiptAmountUtil;
+import com.example.receiptcreationbackend.util.SzamlazzConstants;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -27,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Nyugták üzleti logikája: listázás, részletek, létrehozás a Számlázz.hu-n és mentés a saját DB-be.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReceiptService {
@@ -96,14 +102,16 @@ public class ReceiptService {
   @Transactional(readOnly = true)
   public Optional<byte[]> getReceiptPdf(Long id) {
     Receipt receipt = receiptRepository.findById(id).orElseThrow(() -> new ReceiptNotFoundException(id));
-    return Optional.ofNullable(receipt.getPdf());
+    return Optional.ofNullable(receipt.getPdfDocument()).map(ReceiptPdf::getContent);
   }
 
   /**
    * Nyugta létrehozása a Számlázz.hu-n, majd a válasz mentése a saját DB-be.
    *
    * <p>Szándékosan nem fut tranzakcióban: a külső hívás idejére nem tartunk nyitva DB tranzakciót. Idempotens: ugyanazzal
-   * a callId-vel érkező ismételt kérés a már mentett nyugtát adja vissza, nem hoz létre újat.
+   * a callId-vel érkező ismételt kérés a már mentett nyugtát adja vissza, nem hoz létre újat. Ha a Számlázz.hu szerint a
+   * hívásazonosító már létezik (egy korábbi kérés ott létrehozta a nyugtát, de nálunk nem mentődött el, pl. időtúllépés
+   * miatt), a nyugtát hívásazonosító alapján lekérdezi és azt menti.
    *
    * @param request a létrehozandó nyugta adatai
    * @return a mentett nyugta és hogy új nyugta jött-e létre
@@ -119,15 +127,45 @@ public class ReceiptService {
     validateCurrency(request);
 
     String callId = hasCallId ? request.getCallId() : UUID.randomUUID().toString();
-    SzamlazzReceiptResultDto result = szamlazzExternalApiService.createReceipt(toSzamlazzRequest(request, callId));
+    SzamlazzReceiptResultDto result = createOrRecover(toSzamlazzRequest(request, callId));
 
     Receipt receipt = modelMapper.map(result, Receipt.class);
     receipt.setPrefix(request.getPrefix());
     receipt.setCallId(result.getCallId() != null ? result.getCallId() : callId);
+    receipt.setPdfDocument(result.getPdf() != null ? new ReceiptPdf(result.getPdf()) : null);
     receipt.setHasPdf(result.getPdf() != null);
     receipt.setCreatedAt(Instant.now());
-    Receipt saved = receiptRepository.save(receipt);
+    Receipt saved;
+    try {
+      saved = receiptRepository.save(receipt);
+    } catch (DataIntegrityViolationException e) {
+      Receipt concurrent = receiptRepository.findByCallId(receipt.getCallId()).orElseThrow(() -> e);
+      return new CreateResult(getReceipt(concurrent.getId()), false);
+    }
     return new CreateResult(modelMapper.map(saved, ReceiptDetailResponse.class), true);
+  }
+
+  private SzamlazzReceiptResultDto createOrRecover(SzamlazzReceiptRequestDto request) {
+    try {
+      return szamlazzExternalApiService.createReceipt(request);
+    } catch (SzamlazzApiException e) {
+      if (!e.isBusinessError() || e.getErrorCode() != SzamlazzConstants.ERROR_DUPLICATE_CALL_ID) {
+        throw e;
+      }
+      log.warn("A hívásazonosító már létezik a Számlázz.hu-n ({}), a nyugtát lekérdezzük", request.getCallId());
+      SzamlazzReceiptResultDto recovered;
+      try {
+        recovered = szamlazzExternalApiService.getReceiptByCallId(request.getCallId());
+      } catch (SzamlazzApiException getError) {
+        log.warn("A nyugta lekérdezése hívásazonosító alapján sikertelen: {}", getError.getMessage());
+        e.addSuppressed(getError);
+        throw e;
+      }
+      if (recovered.getCallId() != null && !recovered.getCallId().equals(request.getCallId())) {
+        throw e;
+      }
+      return recovered;
+    }
   }
 
   private void validateCurrency(CreateReceiptRequest request) {
