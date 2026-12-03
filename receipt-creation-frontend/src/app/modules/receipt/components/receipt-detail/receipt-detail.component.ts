@@ -9,6 +9,7 @@ import { RouterLink } from '@angular/router';
 
 import { AmountPipe } from '../../../../shared/pipe/amount.pipe';
 import { errorMessage } from '../../../../shared/function/http-error';
+import { vatLabel } from '../../../../shared/function/vat';
 import { ReceiptListState } from '../../services/receipt-list-state';
 import { ReceiptService } from '../../services/receipt.service';
 
@@ -54,7 +55,5 @@ export class ReceiptDetailComponent {
     return this.receiptService.pdfUrl(id);
   }
 
-  protected vatLabel(rate: string): string {
-    return /^\d+(\.\d+)?$/.test(rate) ? `${rate}%` : rate;
-  }
+  protected readonly vatLabel = vatLabel;
 }

@@ -8,8 +8,10 @@ Nyugták létrehozása a Számlázz.hu Agent API-n keresztül, tárolás saját 
 ## Indítás
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
+
+A konténerek a háttérben futnak; naplók: `docker compose logs -f`, leállítás: `docker compose down`.
 
 A backend beállításai a `backend.env` fájlban vannak (alapból a feladatban megadott demo Agent kulccsal), külön előkészítés nem kell.
 
