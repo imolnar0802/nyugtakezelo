@@ -165,6 +165,11 @@ table.mat-mdc-table {
   color: var(--brand-dark);
 }
 
+// ÁFA legördülő: a hosszú címkék ne törjenek több sorba, egymásra csúszva.
+.vat-rate-panel .mat-mdc-option .mdc-list-item__primary-text {
+  white-space: nowrap;
+}
+
 .snackbar-error {
   --mat-snack-bar-container-color: #8a1c12;
   --mat-snack-bar-supporting-text-color: #fff;

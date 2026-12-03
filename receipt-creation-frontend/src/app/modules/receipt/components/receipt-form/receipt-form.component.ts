@@ -29,6 +29,7 @@ import {
 import { CreateReceiptRequest } from '../../models/receipt.model';
 import { isForint } from '../../../../shared/function/currency';
 import { errorMessage } from '../../../../shared/function/http-error';
+import { vatLabel } from '../../../../shared/function/vat';
 import { ReceiptListState } from '../../services/receipt-list-state';
 import { ReceiptService } from '../../services/receipt.service';
 
@@ -133,6 +134,9 @@ export class ReceiptFormComponent {
     }
   }
 
+  /** A választott ÁFA-kulcs rövid alakja a mezőben (pl. "27%", "AAM"). */
+  protected readonly vatLabel = vatLabel;
+
   protected uppercasePrefix(): void {
     const control = this.form.controls.prefix;
     const upper = control.value.toUpperCase();
@@ -187,7 +191,11 @@ export class ReceiptFormComponent {
         if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)) {
           this.callId = newCallId();
         }
-        this.snackBar.open(errorMessage(error), 'Bezár', { panelClass: 'snackbar-error' });
+        const message =
+          error instanceof HttpErrorResponse && error.status === 409
+            ? `${CONFLICT_MESSAGE} (${errorMessage(error)})`
+            : errorMessage(error);
+        this.snackBar.open(message, 'Bezár', { panelClass: 'snackbar-error' });
       },
     });
   }
@@ -215,6 +223,10 @@ export class ReceiptFormComponent {
     exchangeRate.updateValueAndValidity();
   }
 }
+
+const CONFLICT_MESSAGE =
+  'A nyugta valószínűleg már létrejött a Számlázz.hu-n, de nem sikerült elmenteni. ' +
+  'Ellenőrizd a Számlázz.hu-n, mielőtt újra kiállítod.';
 
 function newCallId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {

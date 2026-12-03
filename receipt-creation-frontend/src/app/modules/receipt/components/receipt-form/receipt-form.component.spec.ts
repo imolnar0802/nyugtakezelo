@@ -4,7 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import localeHu from '@angular/common/locales/hu';
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { CreateReceiptRequest } from '../../models/receipt.model';
@@ -185,7 +187,10 @@ describe('ReceiptFormComponent', () => {
     component['submit']();
     const first = httpTesting.expectOne('/api/receipts');
     const callId = (first.request.body as CreateReceiptRequest).callId;
-    first.flush({ detail: 'Érvénytelen előtag', szamlazzErrorCode: 337 }, { status: 422, statusText: 'Unprocessable Content' });
+    first.flush(
+      { detail: 'Érvénytelen előtag', szamlazzErrorCode: 337 },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
 
     component['submit']();
     const second = httpTesting.expectOne('/api/receipts');
@@ -219,7 +224,9 @@ describe('ReceiptFormComponent', () => {
     component['submit']();
     component['submit']();
 
-    httpTesting.expectOne('/api/receipts').flush({ id: 1, receiptNumber: 'X' }, { status: 201, statusText: 'Created' });
+    httpTesting
+      .expectOne('/api/receipts')
+      .flush({ id: 1, receiptNumber: 'X' }, { status: 201, statusText: 'Created' });
   });
 
   it('hiba esetén hibaüzenetet mutat és újra engedi a mentést', () => {
@@ -237,6 +244,48 @@ describe('ReceiptFormComponent', () => {
       'Bezár',
       expect.objectContaining({ panelClass: 'snackbar-error' }),
     );
+  });
+
+  it('409-nél útmutató hibaüzenetet mutat és megtartja a hívásazonosítót', () => {
+    fillValid();
+    component['submit']();
+    const first = httpTesting.expectOne('/api/receipts');
+    const callId = (first.request.body as CreateReceiptRequest).callId;
+    first.flush(
+      { detail: 'A hívásazonosító már létezik', szamlazzErrorCode: 338 },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(snackBar.open).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^A nyugta valószínűleg már létrejött a Számlázz\.hu-n.*Számlázz\.hu hiba \(338\)/,
+      ),
+      'Bezár',
+      expect.objectContaining({ panelClass: 'snackbar-error' }),
+    );
+
+    component['submit']();
+    const second = httpTesting.expectOne('/api/receipts');
+    expect((second.request.body as CreateReceiptRequest).callId).toBe(callId);
+    second.flush({ id: 1, receiptNumber: 'X' }, { status: 201, statusText: 'Created' });
+  });
+
+  it('az ÁFA mezőben a rövid alak látszik, a lista a tartalmához igazodik', async () => {
+    const vatSelectEl = fixture.debugElement
+      .queryAll(By.directive(MatSelect))
+      .find((el) => (el.componentInstance as MatSelect).panelClass === 'vat-rate-panel');
+    expect(vatSelectEl).toBeDefined();
+    expect((vatSelectEl!.componentInstance as MatSelect).panelWidth).toBeNull();
+
+    const valueText = () =>
+      (vatSelectEl!.nativeElement as HTMLElement)
+        .querySelector('.mat-mdc-select-value-text')
+        ?.textContent?.trim();
+    expect(valueText()).toBe('27%');
+
+    form().controls.items.at(0).controls.vatRate.setValue('AAM');
+    await fixture.whenStable();
+    expect(valueText()).toBe('AAM');
   });
 
   it('a "Vissza a listához" és "Mégse" link a lista megjegyzett állapotára mutat', async () => {
