@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -68,7 +69,12 @@ export class ReceiptFormComponent {
   protected readonly vatRates = VAT_RATES;
   protected readonly units = UNITS;
 
-  private readonly callId = newCallId();
+  /**
+   * Idempotencia kulcs. Újrapróbálkozáskor (502, időtúllépés) ugyanaz marad, hogy ne jöjjön létre kétszer a nyugta;
+   * 400/422 után újat kap, mert ilyenkor biztosan nem jött létre nyugta, a javított adatokkal új kérés megy. Akkor is
+   * újat kap, ha a nyugta már létezett: a felhasználó ezt hibaüzenetben látja, és egy újabb mentés már szándékos új nyugta.
+   */
+  private callId = newCallId();
 
   protected readonly saving = signal(false);
 
@@ -161,7 +167,15 @@ export class ReceiptFormComponent {
 
     this.saving.set(true);
     this.receiptService.create(request).subscribe({
-      next: (receipt) => {
+      next: ({ receipt, created }) => {
+        if (!created) {
+          this.saving.set(false);
+          this.callId = newCallId();
+          this.snackBar.open(`Ez a nyugta már létezik: ${receipt.receiptNumber}`, 'Bezár', {
+            panelClass: 'snackbar-error',
+          });
+          return;
+        }
         this.snackBar.open(`Nyugta létrehozva: ${receipt.receiptNumber}`, 'OK', {
           duration: 4000,
           panelClass: 'snackbar-success',
@@ -170,6 +184,9 @@ export class ReceiptFormComponent {
       },
       error: (error) => {
         this.saving.set(false);
+        if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)) {
+          this.callId = newCallId();
+        }
         this.snackBar.open(errorMessage(error), 'Bezár', { panelClass: 'snackbar-error' });
       },
     });

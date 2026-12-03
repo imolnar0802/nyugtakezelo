@@ -1,9 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import {
   CreateReceiptRequest,
+  CreateReceiptResult,
   Page,
   ReceiptDetail,
   ReceiptListQuery,
@@ -28,8 +29,11 @@ export class ReceiptService {
     return this.http.get<ReceiptDetail>(`${this.baseUrl}/${id}`);
   }
 
-  create(request: CreateReceiptRequest): Observable<ReceiptDetail> {
-    return this.http.post<ReceiptDetail>(this.baseUrl, request);
+  /** 201: új nyugta; 200: ugyanazzal a hívásazonosítóval már létezett (a saját DB-ben vagy a Számlázz.hu-n). */
+  create(request: CreateReceiptRequest): Observable<CreateReceiptResult> {
+    return this.http
+      .post<ReceiptDetail>(this.baseUrl, request, { observe: 'response' })
+      .pipe(map((response) => ({ receipt: response.body!, created: response.status === 201 })));
   }
 
   pdfUrl(id: number): string {

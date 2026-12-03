@@ -8,13 +8,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.receiptcreationbackend.exception.SzamlazzApiException;
-import com.example.receiptcreationbackend.service.SzamlazzExternalApiService;
 import com.example.receiptcreationbackend.request.SzamlazzReceiptRequestDto;
+import com.example.receiptcreationbackend.request.SzamlazzReceiptResultDto;
+import com.example.receiptcreationbackend.service.SzamlazzExternalApiService;
 import com.example.receiptcreationbackend.util.SzamlazzTestData;
 import com.example.receiptcreationbackend.util.SzamlazzXmlParser;
 import org.junit.jupiter.api.Test;
@@ -57,7 +59,7 @@ class ReceiptControllerTest {
     mvc.perform(get("/api/receipts"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content", hasSize(3)))
-        .andExpect(jsonPath("$.content[0].receiptNumber").value("TESZT-2026-3"))
+        .andExpect(jsonPath("$.content[0].receiptNumber").value("TESZT-MINTA-3"))
         .andExpect(jsonPath("$.content[0].netTotal").value(2165))
         .andExpect(jsonPath("$.content[0].grossTotal").value(2509))
         .andExpect(jsonPath("$.page").value(0))
@@ -71,7 +73,7 @@ class ReceiptControllerTest {
     mvc.perform(get("/api/receipts").param("page", "1").param("size", "2"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content", hasSize(1)))
-        .andExpect(jsonPath("$.content[0].receiptNumber").value("TESZT-2026-1"))
+        .andExpect(jsonPath("$.content[0].receiptNumber").value("TESZT-MINTA-1"))
         .andExpect(jsonPath("$.page").value(1))
         .andExpect(jsonPath("$.size").value(2))
         .andExpect(jsonPath("$.totalElements").value(3))
@@ -82,9 +84,9 @@ class ReceiptControllerTest {
   void sortsReceiptsByRequestedField() throws Exception {
     mvc.perform(get("/api/receipts").param("sort", "receiptNumber").param("direction", "asc"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].receiptNumber").value("TESZT-2026-1"))
-        .andExpect(jsonPath("$.content[1].receiptNumber").value("TESZT-2026-2"))
-        .andExpect(jsonPath("$.content[2].receiptNumber").value("TESZT-2026-3"));
+        .andExpect(jsonPath("$.content[0].receiptNumber").value("TESZT-MINTA-1"))
+        .andExpect(jsonPath("$.content[1].receiptNumber").value("TESZT-MINTA-2"))
+        .andExpect(jsonPath("$.content[2].receiptNumber").value("TESZT-MINTA-3"));
   }
 
   @Test
@@ -100,7 +102,7 @@ class ReceiptControllerTest {
   void returnsDetailsWithItems() throws Exception {
     mvc.perform(get("/api/receipts/1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.receiptNumber").value("TESZT-2026-1"))
+        .andExpect(jsonPath("$.receiptNumber").value("TESZT-MINTA-1"))
         .andExpect(jsonPath("$.items", hasSize(2)))
         .andExpect(jsonPath("$.items[0].name").value("Kávé"))
         .andExpect(jsonPath("$.vatSummaries", hasSize(2)));
@@ -135,6 +137,46 @@ class ReceiptControllerTest {
     verify(szamlazzExternalApiService, times(1)).createReceipt(captor.capture());
     assertThat(captor.getValue().getCallId()).isEqualTo("call-1");
     assertThat(captor.getValue().getItems().get(0).getGrossAmount()).isEqualByComparingTo("1143");
+  }
+
+  @Test
+  void recoversReceiptWhenCallIdAlreadyExistsAtSzamlazz() throws Exception {
+    when(szamlazzExternalApiService.createReceipt(any())).thenThrow(new SzamlazzApiException(338, "A hívásazonosító már létezik"));
+    when(szamlazzExternalApiService.getReceiptByCallId("call-1")).thenReturn(SzamlazzXmlParser.parse(SzamlazzTestData.successBytes()));
+
+    mvc.perform(post("/api/receipts").contentType(MediaType.APPLICATION_JSON).content(VALID_REQUEST.replace("\"NYGTA\"", "\"MAS\"")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.receiptNumber").value("NYGTA-2026-7"))
+        .andExpect(jsonPath("$.prefix").value("NYGTA"))
+        .andExpect(jsonPath("$.callId").value("call-1"));
+
+    mvc.perform(get("/api/receipts")).andExpect(jsonPath("$.totalElements").value(4));
+  }
+
+  @Test
+  void returns409WhenCallIdExistsButReceiptCannotBeQueried() throws Exception {
+    when(szamlazzExternalApiService.createReceipt(any())).thenThrow(new SzamlazzApiException(338, "A hívásazonosító már létezik"));
+    when(szamlazzExternalApiService.getReceiptByCallId(any())).thenThrow(new SzamlazzApiException(339, "Nem létező nyugta"));
+
+    mvc.perform(post("/api/receipts").contentType(MediaType.APPLICATION_JSON).content(VALID_REQUEST))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.szamlazzErrorCode").value(338));
+  }
+
+  @Test
+  void servesStoredPdf() throws Exception {
+    SzamlazzReceiptResultDto result = SzamlazzXmlParser.parse(SzamlazzTestData.successBytes());
+    result.setPdf(new byte[] {'%', 'P', 'D', 'F'});
+    when(szamlazzExternalApiService.createReceipt(any())).thenReturn(result);
+
+    mvc.perform(post("/api/receipts").contentType(MediaType.APPLICATION_JSON).content(VALID_REQUEST))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.hasPdf").value(true));
+
+    mvc.perform(get("/api/receipts/4/pdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().bytes(new byte[] {'%', 'P', 'D', 'F'}));
+    mvc.perform(get("/api/receipts/1/pdf")).andExpect(status().isNotFound());
   }
 
   @Test

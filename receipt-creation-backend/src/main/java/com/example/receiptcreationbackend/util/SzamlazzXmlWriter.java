@@ -33,16 +33,8 @@ public final class SzamlazzXmlWriter {
     StringWriter out = new StringWriter();
     try {
       XMLStreamWriter w = XMLOutputFactory.newInstance().createXMLStreamWriter(out);
-      w.writeStartDocument("UTF-8", "1.0");
-      w.writeStartElement("xmlnyugtacreate");
-      w.writeDefaultNamespace(SzamlazzConstants.RECEIPT_CREATE_NAMESPACE);
-      w.writeNamespace("xsi", XSI);
-      w.writeAttribute(XSI, "schemaLocation", SzamlazzConstants.RECEIPT_CREATE_SCHEMA_LOCATION);
-
-      w.writeStartElement("beallitasok");
-      element(w, "szamlaagentkulcs", agentKey);
-      element(w, "pdfLetoltes", String.valueOf(pdfDownload));
-      w.writeEndElement();
+      startDocument(w, "xmlnyugtacreate", SzamlazzConstants.RECEIPT_CREATE_NAMESPACE, SzamlazzConstants.RECEIPT_CREATE_SCHEMA_LOCATION);
+      settings(w, agentKey, pdfDownload);
 
       w.writeStartElement("fejlec");
       optional(w, "hivasAzonosito", request.getCallId());
@@ -78,6 +70,47 @@ public final class SzamlazzXmlWriter {
       throw new IllegalStateException("Nyugta XML összeállítása sikertelen", e);
     }
     return out.toString();
+  }
+
+  /**
+   * Előállítja a nyugta lekérdezés (xmlnyugtaget) XML-t hívásazonosító alapján.
+   *
+   * @param callId a létrehozáskor küldött hívásazonosító
+   * @param agentKey Számlázz.hu Agent kulcs
+   * @param pdfDownload kérjen-e PDF-et a válaszba
+   * @return az XML szövegként
+   */
+  public static String writeGetByCallId(String callId, String agentKey, boolean pdfDownload) {
+    StringWriter out = new StringWriter();
+    try {
+      XMLStreamWriter w = XMLOutputFactory.newInstance().createXMLStreamWriter(out);
+      startDocument(w, "xmlnyugtaget", SzamlazzConstants.RECEIPT_GET_NAMESPACE, SzamlazzConstants.RECEIPT_GET_SCHEMA_LOCATION);
+      settings(w, agentKey, pdfDownload);
+      w.writeStartElement("fejlec");
+      element(w, "hivasAzonosito", callId);
+      w.writeEndElement();
+      w.writeEndElement();
+      w.writeEndDocument();
+      w.close();
+    } catch (XMLStreamException e) {
+      throw new IllegalStateException("Nyugta lekérdezés XML összeállítása sikertelen", e);
+    }
+    return out.toString();
+  }
+
+  private static void startDocument(XMLStreamWriter w, String root, String namespace, String schemaLocation) throws XMLStreamException {
+    w.writeStartDocument("UTF-8", "1.0");
+    w.writeStartElement(root);
+    w.writeDefaultNamespace(namespace);
+    w.writeNamespace("xsi", XSI);
+    w.writeAttribute(XSI, "schemaLocation", schemaLocation);
+  }
+
+  private static void settings(XMLStreamWriter w, String agentKey, boolean pdfDownload) throws XMLStreamException {
+    w.writeStartElement("beallitasok");
+    element(w, "szamlaagentkulcs", agentKey);
+    element(w, "pdfLetoltes", String.valueOf(pdfDownload));
+    w.writeEndElement();
   }
 
   private static String number(BigDecimal value) {

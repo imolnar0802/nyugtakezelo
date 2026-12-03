@@ -88,10 +88,11 @@ public class ReceiptController {
    * Nyugta létrehozása a Számlázz.hu-n és mentése a saját DB-be.
    *
    * @param request a nyugta adatai
-   * @return 201 az új nyugtával; 200, ha ugyanazzal a callId-vel már létezett (idempotens ismétlés)
+   * @return 201 az új nyugtával; 200, ha ugyanazzal a callId-vel már létezett (a saját DB-ben vagy a Számlázz.hu-n)
    */
   @Operation(summary = "Nyugta létrehozása a Számlázz.hu-n és mentése a saját DB-be",
-      description = "201: új nyugta jött létre; 200: ugyanazzal a callId-vel már létezett (idempotens ismétlés).")
+      description = "201: új nyugta jött létre; 200: ugyanazzal a callId-vel már létezett (a saját DB-ben, vagy a Számlázz.hu-n "
+          + "egy korábbi kérésből; ilyenkor a válasz a korábbi nyugta, nem a mostani kérés adatai).")
   @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<ReceiptDetailResponse> createReceipt(@Valid @RequestBody CreateReceiptRequest request) {
     ReceiptService.CreateResult result = receiptService.createReceipt(request);

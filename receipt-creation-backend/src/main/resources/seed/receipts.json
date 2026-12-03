@@ -1,6 +1,6 @@
 [
   {
-    "receiptNumber": "TESZT-2026-1",
+    "receiptNumber": "TESZT-MINTA-1",
     "issueDate": "2026-11-28",
     "paymentMethod": "készpénz",
     "comment": null,
@@ -10,7 +10,7 @@
     ]
   },
   {
-    "receiptNumber": "TESZT-2026-2",
+    "receiptNumber": "TESZT-MINTA-2",
     "issueDate": "2026-11-30",
     "paymentMethod": "bankkártya",
     "comment": "Törzsvásárló",
@@ -20,7 +20,7 @@
     ]
   },
   {
-    "receiptNumber": "TESZT-2026-3",
+    "receiptNumber": "TESZT-MINTA-3",
     "issueDate": "2026-12-01",
     "paymentMethod": "készpénz",
     "comment": null,
