@@ -94,7 +94,8 @@
 
             <mat-form-field appearance="outline">
               <mat-label>ÁFA</mat-label>
-              <mat-select formControlName="vatRate">
+              <mat-select formControlName="vatRate" [panelWidth]="null" panelClass="vat-rate-panel">
+                <mat-select-trigger>{{ vatLabel(item.controls.vatRate.value) }}</mat-select-trigger>
                 @for (rate of vatRates; track rate.value) {
                   <mat-option [value]="rate.value">{{ rate.label }}</mat-option>
                 }
